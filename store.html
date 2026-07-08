@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KINETIC - Import Workout History</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #09090b;
+            --bg-card: #18181b;
+            --bg-input: #27272a;
+            --accent-yellow: #facc15;
+            --text-cream: #faf7f0;
+            --text-muted: #a1a1aa;
+            --border-color: rgba(250, 247, 240, 0.08);
+            --radius-md: 12px;
+            --radius-lg: 20px;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-cream);
+            font-family: 'Outfit', sans-serif;
+            padding: 3rem 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 650px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            color: var(--text-cream);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        h1 span {
+            color: var(--accent-yellow);
+        }
+        p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+            line-height: 1.4;
+        }
+        textarea {
+            width: 100%;
+            height: 250px;
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            color: var(--text-cream);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            padding: 1rem;
+            resize: vertical;
+            outline: none;
+            margin-bottom: 1.5rem;
+        }
+        textarea:focus {
+            border-color: var(--accent-yellow);
+        }
+        .actions {
+            display: flex;
+            gap: 1rem;
+        }
+        button {
+            font-family: inherit;
+            font-size: 0.95rem;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+        }
+        .btn-primary {
+            background-color: var(--accent-yellow);
+            color: var(--bg-primary);
+            flex: 2;
+        }
+        .btn-primary:hover {
+            background-color: #e2b80d;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background-color: var(--bg-input);
+            color: var(--text-cream);
+            border: 1px solid var(--border-color);
+            flex: 1;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-secondary:hover {
+            background-color: rgba(250, 247, 240, 0.05);
+        }
+        .status-box {
+            margin-top: 1.5rem;
+            background-color: rgba(0, 0, 0, 0.2);
+            border: 1px dashed var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            display: none;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+        .status-box.success {
+            border-color: #22c55e;
+            color: #4ade80;
+        }
+        .status-box.error {
+            border-color: #ef4444;
+            color: #f87171;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><span>⚡</span> KINETIC IMPORT</h1>
+        <p>Paste your workout history JSON payload below. The importer will sort dates chronologically, merge same-day workouts, calculate set scores with fatigue ordering normalization, and update local storage.</p>
+        
+        <textarea id="json-input" placeholder="Paste your workout history JSON array here..."></textarea>
+        
+        <div class="actions">
+            <button id="btn-import" class="btn-primary">Import & Calculate Scores</button>
+            <a href="index.html" class="btn-secondary">Open App</a>
+        </div>
+
+        <div id="status" class="status-box"></div>
+    </div>
+
+    <script>
+        // Copy database mapping from app.js to ensure scoring category categorization matching
+        const EXERCISES_DATABASE = [
+            { name: 'rubber chest press', category: 'chest', subgroup: 'Horizontal Presses' },
+            { name: 'smith machine flat press', category: 'chest', subgroup: 'Horizontal Presses' },
+            { name: 'smith machine inclined press', category: 'chest', subgroup: 'Incline Presses' },
+            { name: 'high to low cable', category: 'chest', subgroup: 'Chest Isolation' },
+            { name: 'low to high cable', category: 'chest', subgroup: 'Chest Isolation' },
+            { name: 'cable standing flies', category: 'chest', subgroup: 'Chest Isolation' },
+            { name: 'butterfly', category: 'chest', subgroup: 'Chest Isolation' },
+            { name: 'inclined barbell', category: 'chest', subgroup: 'Incline Presses' },
+            { name: 'flat barbell', category: 'chest', subgroup: 'Horizontal Presses' },
+            { name: 'inclined dumbell', category: 'chest', subgroup: 'Incline Presses' },
+            { name: 'flat dumbell', category: 'chest', subgroup: 'Horizontal Presses' },
+            { name: 'dips', category: 'chest', subgroup: 'Triceps' },
+            { name: 'lateral dumbell raise', category: 'chest', subgroup: 'Shoulders' },
+            { name: 'lateral front seated raises', category: 'chest', subgroup: 'Shoulders' },
+            { name: 'upright cable rows', category: 'chest', subgroup: 'Shoulders' },
+            { name: 'upright barbell rows', category: 'chest', subgroup: 'Shoulders' },
+            { name: 'tricep pushdown straigt rod', category: 'chest', subgroup: 'Triceps' },
+            { name: 'tricep pushdown rope', category: 'chest', subgroup: 'Triceps' },
+            { name: 'shoulder press', category: 'chest', subgroup: 'Shoulders' },
+
+            { name: 'lat pulldown', category: 'back', subgroup: 'Vertical Pulls' },
+            { name: 'seated rowing narrow grip', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'seated rowing wide grip', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'chest supported seated rowing-neutral', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'chest supported seated wide grip rowing', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'T bar chest supported', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'T bar landmine', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'barbell bentover', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'wide grip assisted chinpus', category: 'back', subgroup: 'Vertical Pulls' },
+            { name: 'nuetral grip assisted chinups', category: 'back', subgroup: 'Vertical Pulls' },
+            { name: 'lat pullovers', category: 'back', subgroup: 'Vertical Pulls' },
+            { name: 'dumbell rowing', category: 'back', subgroup: 'Horizontal Rows' },
+            { name: 'camber curl', category: 'back', subgroup: 'Biceps' },
+            { name: 'preacher curl barbell', category: 'back', subgroup: 'Biceps' },
+            { name: 'barbell curls straight rod', category: 'back', subgroup: 'Biceps' },
+            { name: 'barbell curls ez bar', category: 'back', subgroup: 'Biceps' },
+            { name: 'hammer curls', category: 'back', subgroup: 'Biceps' },
+            { name: 'rear delt flies', category: 'back', subgroup: 'Rear Delts' },
+            { name: 'smith machine shrugs', category: 'back', subgroup: 'Traps' },
+            { name: 'dumbell shrugs', category: 'back', subgroup: 'Traps' },
+            { name: 'spine extensors', category: 'back', subgroup: 'Lower Back' },
+
+            { name: 'legpress', category: 'legs', subgroup: 'Compound' },
+            { name: 'smith machine squats', category: 'legs', subgroup: 'Compound' },
+            { name: 'quad extensions', category: 'legs', subgroup: 'Quads' },
+            { name: 'lying leg curls', category: 'legs', subgroup: 'Hamstrings' },
+            { name: 'standing calf presses', category: 'legs', subgroup: 'Calves' }
+        ];
+
+        const btnImport = document.getElementById('btn-import');
+        const jsonInput = document.getElementById('json-input');
+        const statusBox = document.getElementById('status');
+
+        // Scoring helpers representing the app.js environment
+        function getPreviousExerciseData(workoutsList, exerciseName) {
+            for (let i = workoutsList.length - 1; i >= 0; i--) {
+                const w = workoutsList[i];
+                const ex = w.exercises.find(e => e.name === exerciseName);
+                if (ex && ex.sets && ex.sets.length > 0) {
+                    return {
+                        sets: ex.sets,
+                        order: ex.order
+                    };
+                }
+            }
+            return null;
+        }
+
+        function getBestSet(sets) {
+            let best = sets[0];
+            let max1RM = 0;
+            sets.forEach(s => {
+                const oneRM = s.weight * (1 + s.reps / 30);
+                if (oneRM > max1RM) {
+                    max1RM = oneRM;
+                    best = s;
+                }
+            });
+            return best;
+        }
+
+        function scoreSet(workoutsList, exerciseName, weight, reps, restUsed, recommendedRest, executionTime, currentOrder) {
+            // Part 1: Performance Growth (Max 40 points)
+            let scorePerf = 30; // neutral starting baseline
+            const prevData = getPreviousExerciseData(workoutsList, exerciseName);
+
+            if (prevData) {
+                const bestPrevSet = getBestSet(prevData.sets);
+                
+                const curr1RM = weight * (1 + reps / 30);
+                const prev1RM = bestPrevSet.weight * (1 + bestPrevSet.reps / 30);
+
+                // Fatigue factors: F(O) = 1.0 - 0.05 * (O - 1), capped at 0.70
+                const currF = Math.max(0.70, 1.0 - 0.05 * (currentOrder - 1));
+                const prevF = Math.max(0.70, 1.0 - 0.05 * (prevData.order - 1));
+
+                const curr1RM_norm = curr1RM / currF;
+                const prev1RM_norm = prev1RM / prevF;
+
+                const ratio = curr1RM_norm / prev1RM_norm;
+                scorePerf = 25 * ratio;
+                scorePerf = Math.min(40, scorePerf);
+            }
+
+            // Part 2: Rest (Max 30 points)
+            // Historical import does not record rest times. We auto-score full rest compliance (30 points)
+            let scoreRest = 30;
+
+            // Part 3: Execution Tempo (Max 30 points)
+            // Historical import defaults tempo. We assume controlled pace in target boundary (30 points)
+            let scoreExec = 30;
+
+            const total = Math.round(scorePerf + scoreRest + scoreExec);
+            return {
+                total: Math.max(0, Math.min(100, total)),
+                breakdown: {
+                    perf: scorePerf,
+                    rest: scoreRest,
+                    exec: scoreExec
+                }
+            };
+        }
+
+        btnImport.addEventListener('click', () => {
+            statusBox.style.display = 'none';
+            statusBox.className = 'status-box';
+            statusBox.innerHTML = '';
+
+            const rawText = jsonInput.value.trim();
+            if (!rawText) {
+                showError("Please paste a JSON array payload.");
+                return;
+            }
+
+            let inputData;
+            try {
+                inputData = JSON.parse(rawText);
+            } catch (e) {
+                showError("Invalid JSON structure: " + e.message);
+                return;
+            }
+
+            if (!Array.isArray(inputData)) {
+                showError("The payload must be an array of workout sessions.");
+                return;
+            }
+
+            try {
+                // 1. Group workouts by date to combine concurrent Chest/Back/Leg entries into single day sessions
+                const dateGroups = {};
+                inputData.forEach(session => {
+                    if (!session.date || !session.exercises) return;
+                    if (!dateGroups[session.date]) {
+                        dateGroups[session.date] = [];
+                    }
+                    dateGroups[session.date].push(session);
+                });
+
+                // 2. Sort dates chronologically to evaluate historical progression correctly
+                const sortedDates = Object.keys(dateGroups).sort((a, b) => new Date(a) - new Date(b));
+                const importedWorkouts = [];
+
+                let totalSetsImported = 0;
+                let totalExercisesImported = 0;
+
+                sortedDates.forEach(date => {
+                    const sessions = dateGroups[date];
+
+                    // Initialize workout session object
+                    const workout = {
+                        id: 'workout_' + Date.parse(date) + '_' + Math.floor(Math.random() * 1000),
+                        date: date,
+                        startTime: Date.parse(date + 'T18:00:00'),
+                        endTime: Date.parse(date + 'T19:30:00'),
+                        category: '',
+                        exercises: [],
+                        totalScore: 0
+                    };
+
+                    // Merge all exercises across sessions occurring on the same date
+                    const categoryCounts = { chest: 0, back: 0, legs: 0 };
+                    
+                    sessions.forEach(sess => {
+                        sess.exercises.forEach(ex => {
+                            // Find exercise metadata in database
+                            const dbEx = EXERCISES_DATABASE.find(db => db.name.toLowerCase() === ex.name.toLowerCase());
+                            if (!dbEx) {
+                                console.warn("Exercise not recognized in database: " + ex.name);
+                                return;
+                            }
+
+                            categoryCounts[dbEx.category]++;
+
+                            // Map sets
+                            const sets = [];
+                            ex.sets.forEach((set, sIdx) => {
+                                // Extract rep and weight information from the first step in steps array (handles drop sets)
+                                if (!set.steps || set.steps.length === 0) return;
+                                const primaryStep = set.steps[0];
+                                
+                                sets.push({
+                                    setNum: sIdx + 1,
+                                    weight: primaryStep.weight,
+                                    reps: primaryStep.reps,
+                                    restTimeBefore: null, // no historical rest timer data
+                                    recommendedRest: 90,
+                                    executionTime: Math.round(primaryStep.reps * 3.5), // simulated perfect execution duration
+                                    score: 0,
+                                    scoresBreakdown: {}
+                                });
+                                totalSetsImported++;
+                            });
+
+                            workout.exercises.push({
+                                name: dbEx.name,
+                                category: dbEx.category,
+                                subgroup: dbEx.subgroup,
+                                order: 0, // will assign order index shortly
+                                sets: sets
+                            });
+                            totalExercisesImported++;
+                        });
+                    });
+
+                    // Skip empty sessions
+                    if (workout.exercises.length === 0) return;
+
+                    // Set order indexes chronologically (1-based)
+                    workout.exercises.forEach((ex, idx) => {
+                        ex.order = idx + 1;
+                    });
+
+                    // Set primary session category based on most frequent exercise muscle group
+                    let primaryCat = 'chest';
+                    let maxCount = -1;
+                    for (const [cat, count] of Object.entries(categoryCounts)) {
+                        if (count > maxCount) {
+                            maxCount = count;
+                            primaryCat = cat;
+                        }
+                    }
+                    workout.category = primaryCat;
+
+                    // 3. Compute scores chronologically against the already imported history
+                    let workoutScoreSum = 0;
+                    let workoutSetsCount = 0;
+
+                    workout.exercises.forEach(ex => {
+                        ex.sets.forEach(set => {
+                            const result = scoreSet(
+                                importedWorkouts,
+                                ex.name,
+                                set.weight,
+                                set.reps,
+                                set.restTimeBefore,
+                                set.recommendedRest,
+                                set.executionTime,
+                                ex.order
+                            );
+                            set.score = result.total;
+                            set.scoresBreakdown = result.breakdown;
+
+                            workoutScoreSum += result.total;
+                            workoutSetsCount++;
+                        });
+                    });
+
+                    workout.totalScore = workoutSetsCount > 0 ? (workoutScoreSum / workoutSetsCount) : 0;
+                    importedWorkouts.push(workout);
+                });
+
+                if (importedWorkouts.length === 0) {
+                    showError("No valid exercise sets were parsed from the JSON payload.");
+                    return;
+                }
+
+                // Save to localStorage
+                localStorage.setItem('kinetic_workouts', JSON.stringify(importedWorkouts));
+
+                // Success report
+                statusBox.className = 'status-box success';
+                statusBox.style.display = 'block';
+                statusBox.innerHTML = `
+                    SUCCESS!<br>
+                    - Imported: ${importedWorkouts.length} workout sessions<br>
+                    - Parsed: ${totalExercisesImported} exercises<br>
+                    - Logged: ${totalSetsImported} sets<br>
+                    - Scoring recalculated chronologically across history.<br><br>
+                    You can now open the app to view your complete graphs, statistics, and balances.
+                `;
+
+                showToast("Import successful!", "success");
+
+            } catch (e) {
+                showError("An error occurred during processing: " + e.message);
+                console.error(e);
+            }
+        });
+
+        function showError(msg) {
+            statusBox.className = 'status-box error';
+            statusBox.style.display = 'block';
+            statusBox.textContent = msg;
+        }
+
+        // Minimalist toast notifier
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.style.position = 'fixed';
+            toast.style.bottom = '2rem';
+            toast.style.right = '2rem';
+            toast.style.background = '#18181b';
+            toast.style.color = '#faf7f0';
+            toast.style.borderLeft = `4px solid ${type === 'success' ? '#22c55e' : '#facc15'}`;
+            toast.style.padding = '1rem 1.5rem';
+            toast.style.borderRadius = '6px';
+            toast.style.boxShadow = '0 10px 25px rgba(0,0,0,0.5)';
+            toast.style.fontFamily = 'Outfit, sans-serif';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+</body>
+</html>

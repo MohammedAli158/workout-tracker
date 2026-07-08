@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KINETIC - Precision Workout Tracker</title>
+    <meta name="description" content="Track your workouts with precision metrics, ordering normalization, and muscle-balanced recommendations.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation Header -->
+        <header class="app-header">
+            <div class="brand">
+                <span class="brand-logo">⚡</span>
+                <h1 class="brand-name">KINETIC</h1>
+            </div>
+            <nav class="app-nav">
+                <button id="nav-workout" class="nav-btn active">
+                    <svg viewBox="0 0 24 24" class="nav-icon"><path fill="currentColor" d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 6.29 3.43 4.86 2 3.43 3.43 2 4.86 3.43 6.29 2 7.71 3.43 9.14 2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22 14.86 20.57 22 13.43 20.57 14.86z"/></svg>
+                    Workout
+                </button>
+                <button id="nav-history" class="nav-btn">
+                    <svg viewBox="0 0 24 24" class="nav-icon"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm0 8H7v-2h10v2z"/></svg>
+                    Analytics
+                </button>
+            </nav>
+            <div class="quick-stats">
+                <div class="stat-box">
+                    <span class="stat-label">Last Score</span>
+                    <span id="header-last-score" class="stat-value">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Active Exercises</span>
+                    <span id="header-active-count" class="stat-value">0</span>
+                </div>
+            </div>
+            <button id="btn-recommendations-toggle" class="btn-recommendations">
+                <span>Recommendations</span>
+                <span id="rec-dot" class="rec-dot pulse"></span>
+            </button>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="app-main">
+            <!-- Workout Tracker Tab -->
+            <section id="section-workout" class="tab-content active">
+                <div class="session-controls">
+                    <div id="session-status-container" class="session-info">
+                        <div class="pulse-indicator"></div>
+                        <span id="workout-timer" class="mono">00:00:00</span>
+                        <span id="workout-category-tag" class="category-badge hidden">CHEST</span>
+                    </div>
+                    <div class="session-actions">
+                        <button id="btn-start-workout" class="btn-primary">Start New Workout</button>
+                        <button id="btn-finish-workout" class="btn-secondary hidden">Finish Workout</button>
+                        <button id="btn-cancel-workout" class="btn-danger hidden">Cancel</button>
+                    </div>
+                </div>
+
+                <!-- Empty State -->
+                <div id="workout-empty-state" class="empty-state">
+                    <div class="empty-icon">⚡</div>
+                    <h2>No Active Session</h2>
+                    <p>Start a new session or click the recommendations button to view personalized exercises for today based on muscle-balancing rules.</p>
+                    <button id="btn-start-workout-empty" class="btn-primary">Start Session Now</button>
+                </div>
+
+                <!-- Active Workout Exercise List -->
+                <div id="active-workout-workspace" class="workout-workspace hidden">
+                    <div class="add-exercise-bar">
+                        <div class="select-wrapper">
+                            <select id="select-add-exercise">
+                                <option value="" disabled selected>Add an exercise...</option>
+                                <optgroup label="Chest (Chest, Triceps, Shoulders)" id="optgroup-chest"></optgroup>
+                                <optgroup label="Back (Back, Biceps, Traps, Rear Delts, Spine)" id="optgroup-back"></optgroup>
+                                <optgroup label="Legs (Quads, Hamstrings, Calves)" id="optgroup-legs"></optgroup>
+                            </select>
+                        </div>
+                        <button id="btn-add-exercise-submit" class="btn-secondary">Add</button>
+                    </div>
+
+                    <div id="active-exercises-list" class="exercises-list">
+                        <!-- Dynamic Exercise Cards injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analytics & History Tab -->
+            <section id="section-history" class="tab-content">
+                <div class="analytics-layout">
+                    <div class="analytics-card main-chart-card">
+                        <div class="chart-header">
+                            <h2>Performance Analytics</h2>
+                            <div class="select-wrapper shrink">
+                                <select id="chart-exercise-select">
+                                    <!-- Dynamic Exercise Options injected here -->
+                                </select>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="exerciseChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="analytics-card history-list-card">
+                        <h2>Workout History</h2>
+                        <div id="workout-history-list" class="history-list">
+                            <!-- Dynamic History List injected here -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Recommendations Side Drawer -->
+    <div id="drawer-recommendations" class="drawer">
+        <div class="drawer-overlay"></div>
+        <div class="drawer-content">
+            <div class="drawer-header">
+                <h2>Today's Recommendations</h2>
+                <button id="btn-close-recommendations" class="btn-close">×</button>
+            </div>
+            <div class="drawer-body">
+                <div id="recommendations-intro" class="recommendations-intro">
+                    <!-- Dynamic Recommendation Context -->
+                </div>
+                <div id="recommendations-list" class="recommendations-cards-container">
+                    <!-- Dynamic Recommendation Cards -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rest Timer Overlay (Glassmorphism Modal) -->
+    <div id="timer-modal" class="modal">
+        <div class="modal-content text-center">
+            <div class="timer-category-badge" id="timer-exercise-name">LAT PULLDOWN</div>
+            <div class="timer-status" id="timer-status-text">RESTING</div>
+            
+            <div class="timer-circle-container">
+                <svg class="progress-ring" width="200" height="200">
+                    <circle class="progress-ring-bg" stroke="rgba(250, 247, 240, 0.05)" stroke-width="8" fill="transparent" r="90" cx="100" cy="100"/>
+                    <circle id="timer-progress-bar" class="progress-ring-indicator" stroke="#FACC15" stroke-dasharray="565.48" stroke-dashoffset="0" stroke-width="8" fill="transparent" r="90" cx="100" cy="100"/>
+                </svg>
+                <div class="timer-display mono" id="timer-countdown">00</div>
+            </div>
+
+            <div class="timer-info">
+                <div>Target Rest: <span id="timer-target" class="mono">95s</span></div>
+                <div class="timer-subtext" id="timer-info-subtext">Resting ensures performance in your next set.</div>
+            </div>
+
+            <button id="btn-stop-rest" class="btn-primary w-full">Stop Rest & Start Set</button>
+        </div>
+    </div>
+
+    <!-- Set Logging Panel Overlay (Opens after rest stops to guide execution) -->
+    <div id="execution-overlay" class="modal">
+        <div class="modal-content execution-content">
+            <div class="execution-header">
+                <h3 id="exec-exercise-name">Smith Machine Squats</h3>
+                <span class="badge yellow">SET IN PROGRESS</span>
+            </div>
+            
+            <div class="execution-timer-container text-center">
+                <span class="timer-label">Execution Time</span>
+                <div id="exec-timer" class="mono font-bold">00.0s</div>
+                <span class="timer-subtext">Perform your set with controlled repetitions. We will auto-track your set duration.</span>
+            </div>
+
+            <div class="execution-inputs">
+                <div class="input-group">
+                    <label for="exec-weight">Weight (kg)</label>
+                    <input type="number" id="exec-weight" step="0.1" placeholder="0" min="0" required>
+                </div>
+                <div class="input-group">
+                    <label for="exec-reps">Reps</label>
+                    <input type="number" id="exec-reps" placeholder="0" min="1" required>
+                </div>
+            </div>
+
+            <div class="execution-details-sub">
+                <p id="exec-rest-summary">Rest time before set: 85s (Score: 28/30)</p>
+                <p id="exec-history-summary">Previous Session: 80 kg x 8 reps (Order: 2nd)</p>
+            </div>
+
+            <div class="execution-actions">
+                <button id="btn-cancel-set" class="btn-secondary">Discard Set</button>
+                <button id="btn-save-set" class="btn-primary">Save Set & Calculate Score</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
